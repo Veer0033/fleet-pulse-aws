@@ -1,0 +1,78 @@
+# This workflow has never run: the repository has not been pushed. Treat it as unverified until
+# the README says a run happened.
+#
+# The four steps below are exactly what was run locally: npm ci, npm run build, npm test, npm run synth.
+# It needs no AWS credentials and deploys nothing.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26 # the version the author ran locally (26.3.0); package.json allows >=22.12
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build (type-check with tsc)
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      # Synthesizes both stacks with cdk-nag AwsSolutions enabled; any unacknowledged finding fails it.
+      # backendDir points at a stub Dockerfile so the real backend repository is not needed.
+      - name: Synth
+        run: npm run synth
+
+  # ----------------------------------------------------------------------------------------------
+  # NOT ACTIVE: TEMPLATE ONLY. Nothing has ever been deployed by the author and this job has never run.
+  #
+  # The OIDC role created by the FleetPulseGithubOidc stack trusts ONE repository and branch,
+  # Veer0033/fleet-pulse-api on main (see docs/adr/0004-github-oidc-deploy-role.md). A job in THIS
+  # repository carries a different token subject and would be refused. So this block belongs in a
+  # workflow of the backend repository, which checks out this repository next to its own code:
+  #
+  # deploy:
+  #   runs-on: ubuntu-latest
+  #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+  #   environment: none        # an environment changes the OIDC subject and the role would refuse it
+  #   permissions:
+  #     id-token: write        # allows the job to request the short-lived OIDC token
+  #     contents: read
+  #   steps:
+  #     - uses: actions/checkout@v7                          # the backend (contains the Dockerfile)
+  #     - uses: actions/checkout@v7
+  #       with:
+  #         repository: Veer0033/fleet-pulse-aws
+  #         path: infra
+  #     - uses: actions/setup-node@v7
+  #       with: { node-version: 26, cache: npm, cache-dependency-path: infra/package-lock.json }
+  #     - uses: docker/setup-qemu-action@v4                  # the task is arm64; GitHub's runners are x86_64
+  #     - uses: aws-actions/configure-aws-credentials@v6
+  #       with:
+  #         role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}  # DeployRoleArn output of FleetPulseGithubOidc
+  #         aws-region: ${{ vars.AWS_REGION }}
+  #     - run: npm ci
+  #       working-directory: infra
+  #     - run: npx cdk deploy FleetPulse --require-approval never -c backendDir=${{ github.workspace }}
+  #       working-directory: infra
+  #       # --require-approval never also skips the IAM-broadening prompt: protect main with required reviews.
