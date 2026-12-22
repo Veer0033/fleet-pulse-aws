@@ -100,9 +100,16 @@ const MUTATIONS: readonly Mutation[] = [
   {
     name: 'alarm topic accepts non-TLS publishers',
     file: STACK,
-    search: '      enforceSSL: true,\n    });\n    if (config.alarmEmail)',
-    replace: '    });\n    if (config.alarmEmail)',
+    search: '      masterKey: alarmKey,\n      enforceSSL: true,\n',
+    replace: '      masterKey: alarmKey,\n',
     expectFailure: /refuses non-TLS publishers|cdk-nag AwsSolutions/,
+  },
+  {
+    name: 'alarm topic policy loses the Allow for CloudWatch (alarms would fire into the void)',
+    file: STACK,
+    search: "        actions: ['sns:Publish'],\n",
+    replace: "        actions: ['sns:GetTopicAttributes'],\n",
+    expectFailure: /not a bare Deny/,
   },
   {
     name: 'VPC flow log removed (cdk-nag VPC7 returns)',

@@ -335,6 +335,19 @@ describe('FleetPulseStack, default configuration (private subnets, plain HTTP, n
       });
     });
 
+    it('lets CloudWatch alarms of this account publish to the topic: the policy is not a bare Deny', () => {
+      const [policy] = Object.values(template.findResources('AWS::SNS::TopicPolicy'));
+      const statements = (policy?.Properties as Json).PolicyDocument.Statement as Json[];
+      const allow = statements.find((s) => s.Effect === 'Allow');
+      expect(allow).toMatchObject({
+        Action: 'sns:Publish',
+        Principal: { Service: 'cloudwatch.amazonaws.com' },
+        Condition: { StringEquals: { 'aws:SourceAccount': TEST_ENV.account } },
+      });
+      // Only alarms of this account and region (the partition part of the ARN is a token).
+      expect(JSON.stringify(allow?.Condition.ArnLike)).toContain(`:cloudwatch:${TEST_ENV.region}:${TEST_ENV.account}:alarm:*`);
+    });
+
     it('creates no email subscription (and so contains no address) unless alarmEmail is set', () => {
       template.resourceCountIs('AWS::SNS::Subscription', 0);
     });
