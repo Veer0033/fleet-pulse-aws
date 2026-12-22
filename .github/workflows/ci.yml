@@ -26,7 +26,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 26 # the version the author ran locally (26.3.0); package.json allows >=22.12
+          node-version: 26 # the version the author ran locally (26.3.0); package.json allows >=22 (CDK CLI minimum), untested below 26
           cache: npm
 
       - name: Install

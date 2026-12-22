@@ -31,7 +31,7 @@ reviewer can read, test and synthesize without AWS credentials.
 ## Consequences
 
 - Deploying needs Docker on the machine that runs `cdk deploy`, and the backend checkout beside this one.
-- Old image assets accumulate in the bootstrap repository; a lifecycle rule there is a production task.
+- Old image assets accumulate in the bootstrap repository; `cdk gc` can remove unused ones and a lifecycle rule there is a production task.
 - Container-level health checks are not defined: they need `curl` or `wget` inside the image, which the
   fixed backend interface does not promise. The ALB health check on `/health` is what replaces bad tasks.
   (The current backend Dockerfile, read on 2026-12-22, does ship busybox `wget` and a Docker `HEALTHCHECK`,

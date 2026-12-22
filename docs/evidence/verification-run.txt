@@ -1,0 +1,117 @@
+Verification run, 2026-12-22. Nothing here touched AWS: no credentials exist on this machine.
+Machine: Apple M5 Pro, Darwin 25.6.0 arm64; Node v26.3.0, npm 11.16.0, aws-cdk 2.1151.0
+Source: a fresh 'git clone' of this repository at commit 08a2db3, then the commands below, in this order.
+Timings are 'real' seconds from /usr/bin/time -p with a warm npm cache.
+
+$ npm ci
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated glob@13.0.7: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+added 299 packages, and audited 322 packages in 3s
+50 packages are looking for funding
+  run `npm fund` for details
+18 moderate severity vulnerabilities
+To address issues that do not require attention, run:
+  npm audit fix
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+Run `npm audit` for details.
+real 3.03
+user 1.79
+sys 2.74
+
+$ npm run build
+> fleet-pulse-aws@0.1.0 build
+> tsc
+real 0.55
+user 0.84
+sys 0.43
+
+$ npm test
+> fleet-pulse-aws@0.1.0 test
+> jest
+Test Suites: 4 passed, 4 total
+Tests:       105 passed, 105 total
+Snapshots:   0 total
+Time:        2.114 s, estimated 3 s
+Ran all test suites.
+real 2.68
+user 8.23
+sys 1.29
+
+per suite:
+  config.test.ts                      25 tests, 0 failed
+  github-oidc-stack.test.ts           12 tests, 0 failed
+  fleet-pulse-stack.test.ts           48 tests, 0 failed
+  nag.test.ts                         20 tests, 0 failed
+total: 105 tests, 4 suites, 0 failed
+
+$ npm run synth
+> fleet-pulse-aws@0.1.0 synth
+> cdk synth --quiet -c backendDir=test/fixtures/backend-stub
+Successfully synthesized to <clone>/cdk.out
+Supply a stack id (FleetPulse, FleetPulseGithubOidc) to display its template.
+real 2.22
+user 2.98
+sys 0.72
+
+$ npx cdk synth --quiet -c backendDir=../fleet-pulse-api    # real backend checkout, commit a6aef38; image not built
+
+Successfully synthesized to <repo>/cdk.out
+Supply a stack id (FleetPulse, FleetPulseGithubOidc) to display its template.
+staged backend asset (docker image source, from .dockerignore-filtered directory): 432 KB, platform linux/arm64
+
+$ npm run nag-summary
+> fleet-pulse-aws@0.1.0 nag-summary
+> tsx scripts/nag-summary.ts
+configuration                                       raw  acknowledged  unacknowledged
+main stack: default                                   6             6               0
+main stack: with certificate                          6             6               0
+main stack: with ALB access logs                      6             6               0
+main stack: with secrets injected and a model name    6             6               0
+main stack: public subnets                            6             6               0
+main stack: writable root filesystem                  6             6               0
+main stack: scaled out with alarm mail                6             6               0
+oidc stack: default                                   0             0               0
+oidc stack: creating the provider                     0             0               0
+distinct findings across all configurations: 7 raw, 7 acknowledged, 0 unacknowledged
+distinct acknowledgments (rule on construct): 7
+- AwsSolutions-EC23 @ FleetPulse/AlbSecurityGroup
+    This is the security group of an internet-facing load balancer, so it must accept web traffic from any IPv4 address. It is limited to the listener ports (80, plus 443 with a certificate); the task security group only accepts traffic from this group.
+
+$ npm run mutation-check
+baseline: 105/105 tests pass, 0 fail
+CAUGHT   service log group loses its explicit retention (CDK then silently keeps logs 731 days)
+         2 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) container and task definition sends container logs to a log group that keeps them for 30 days"
+CAUGHT   OIDC trust uses StringLike instead of StringEquals
+         2 test(s) failed, e.g. "GithubOidcStack, default configuration pins audience, repository AND branch with exact-match conditions"
+CAUGHT   OIDC trust accepts every branch of the repository
+         4 test(s) failed, e.g. "GithubOidcStack, default configuration pins audience, repository AND branch with exact-match conditions"
+CAUGHT   OIDC permission policy gains a wildcard resource
+         19 test(s) failed, e.g. "GithubOidcStack, default configuration can only assume the three CDK bootstrap roles it needs, by exact ARN"
+CAUGHT   secrets are generated again instead of created empty
+         1 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) secrets creates both secrets without a value: no generated password, no literal in the template"
+CAUGHT   task role receives s3:* on everything
+         15 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) IAM gives the container a task role that trusts only ECS tasks and holds no permissions"
+CAUGHT   HTTPS listener loses its TLS policy (falls back to the AWS default)
+         1 test(s) failed, e.g. "FleetPulseStack, optional behaviour serves HTTPS with a modern TLS policy and redirects port 80 when a certificate ARN is supplied"
+CAUGHT   target group health check points at / instead of /health
+         1 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) load balancer health-checks GET /health expecting 200 on the container port"
+CAUGHT   deployment circuit breaker stops rolling back
+         1 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) service rolls back automatically when a deployment cannot reach steady state"
+CAUGHT   tasks get public IPs even behind the NAT gateway
+         1 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) network uses one NAT gateway and keeps the tasks off public IPs"
+CAUGHT   container root filesystem becomes writable
+         2 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) container and task definition runs the container with a read-only root filesystem, a writable /tmp volume and no Linux capabilities"
+CAUGHT   forwarded-headers switch removed (the backend would rate-limit the ALB, not clients)
+         8 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) container and task definition sets no API key, no token and no model unless asked to, only the forwarded-headers switch"
+CAUGHT   alarm topic accepts non-TLS publishers
+         1 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) alarms and notifications encrypts the alarm topic with a rotating key that CloudWatch may use, and refuses non-TLS publishers"
+CAUGHT   alarm topic policy loses the Allow for CloudWatch (alarms would fire into the void)
+         1 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) alarms and notifications lets CloudWatch alarms of this account publish to the topic: the policy is not a bare Deny"
+CAUGHT   VPC flow log removed (cdk-nag VPC7 returns)
+         15 test(s) failed, e.g. "FleetPulseStack, default configuration (private subnets, plain HTTP, nothing injected) network records rejected traffic in a flow log whose log group has a retention period"
+restored: 105/105 tests pass
+15/15 mutations caught
+real 42.45
+user 131.59
+sys 18.08
