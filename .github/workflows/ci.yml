@@ -54,7 +54,7 @@ jobs:
   # deploy:
   #   runs-on: ubuntu-latest
   #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-  #   environment: none        # an environment changes the OIDC subject and the role would refuse it
+  #   # Do not add `environment:` here: it changes the OIDC subject and the role would refuse the token.
   #   permissions:
   #     id-token: write        # allows the job to request the short-lived OIDC token
   #     contents: read
