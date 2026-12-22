@@ -161,7 +161,7 @@ The OIDC stack has had no findings at any point. Each acknowledgment is on one r
 
 ### Failing-first
 
-`npm run mutation-check` edits one line of the infrastructure code, runs the whole suite, requires a specific test to fail, and restores the file. It covers: log retention removed, OIDC trust changed to `StringLike`, OIDC trust opened to every branch, a wildcard added to the OIDC permission policy, secrets generated instead of empty, `s3:*` added to the task role, TLS policy dropped from the HTTPS listener, health check pointed at `/`, circuit-breaker rollback turned off, public IPs on tasks, writable root filesystem, forwarded-headers variable removed, SSL enforcement removed from the topic, the CloudWatch publish permission removed, and the flow log removed. 15 of 15 are caught. Two of them taught me something the first time they ran: see Findings 2 and 3.
+`npm run mutation-check` edits one line of the infrastructure code, runs the whole suite, requires a specific test to fail, and restores the file. It covers: log retention removed, OIDC trust changed to `StringLike`, OIDC trust opened to every branch, a wildcard added to the OIDC permission policy, secrets generated instead of empty, `s3:*` added to the task role, TLS policy dropped from the HTTPS listener, health check pointed at `/`, circuit-breaker rollback turned off, public IPs on tasks, writable root filesystem, forwarded-headers variable removed, SSL enforcement removed from the topic, the CloudWatch publish permission removed, and the flow log removed. 15 of 15 are caught. One of them taught me something the first time it ran (Finding 3).
 
 ## Run it
 

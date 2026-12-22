@@ -2,10 +2,11 @@ Verification run, 2026-12-22. Nothing here touched AWS: no credentials exist on 
 Machine: Apple M5 Pro, Darwin 25.6.0 arm64; Node v26.3.0, npm 11.16.0, aws-cdk 2.1151.0
 Source: a fresh 'git clone' of this repository at commit 08a2db3, then the commands below, in this order.
 Timings are 'real' seconds from /usr/bin/time -p with a warm npm cache.
+One sentence that contained a third party's email address was trimmed from the npm deprecation warnings below.
 
 $ npm ci
-npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
-npm warn deprecated glob@13.0.7: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update.
+npm warn deprecated glob@13.0.7: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update.
 added 299 packages, and audited 322 packages in 3s
 50 packages are looking for funding
   run `npm fund` for details
