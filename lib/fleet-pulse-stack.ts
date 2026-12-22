@@ -8,6 +8,7 @@ import * as ecrAssets from 'aws-cdk-lib/aws-ecr-assets';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
@@ -15,6 +16,7 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import type { Construct } from 'constructs';
 import type { FleetPulseConfig } from './config';
+import { acknowledge } from './nag';
 
 /** The backend contract (see README): container port, health path. */
 export const CONTAINER_PORT = 8080;
@@ -70,6 +72,16 @@ export class FleetPulseStack extends Stack {
         ...(natMode ? [{ name: 'app', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 }] : []),
       ],
     });
+    const flowLogGroup = new logs.LogGroup(this, 'VpcFlowLogs', {
+      retention: logs.RetentionDays.TWO_WEEKS,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    // Rejected traffic only: that is where a misconfigured security group or a probe shows up,
+    // and it keeps log volume (a cost driver) low. Switch to ALL when investigating.
+    this.vpc.addFlowLog('RejectedTraffic', {
+      destination: ec2.FlowLogDestination.toCloudWatchLogs(flowLogGroup),
+      trafficType: ec2.FlowLogTrafficType.REJECT,
+    });
     if (natMode) {
       // Free, and keeps ECR layer downloads (served from S3) off the NAT gateway's metered path.
       this.vpc.addGatewayEndpoint('S3', { service: ec2.GatewayVpcEndpointAwsService.S3 });
@@ -78,6 +90,18 @@ export class FleetPulseStack extends Stack {
     // ---- Secrets: created empty on purpose ----------------------------------------------
     this.anthropicSecret = this.createEmptySecret('AnthropicApiKey', 'Value for ANTHROPIC_API_KEY. Set it after deploy; see README.');
     this.ingestSecret = this.createEmptySecret('IngestToken', 'Value for FLEET_PULSE_INGEST_TOKEN. Set it after deploy; see README.');
+    acknowledge(
+      this.anthropicSecret,
+      'AwsSolutions-SMG4',
+      'This is a third-party API key issued by the model provider. Secrets Manager has no rotation function for it, ' +
+        'so rotation is a manual put-secret-value plus a forced new deployment (documented in the README).',
+    );
+    acknowledge(
+      this.ingestSecret,
+      'AwsSolutions-SMG4',
+      'This is a shared bearer token that the operator also configures in whatever submits readings. ' +
+        'Secrets Manager cannot rotate both ends, so rotation is a manual put-secret-value plus a forced new deployment.',
+    );
 
     // ---- Logs ---------------------------------------------------------------------------
     const logGroup = new logs.LogGroup(this, 'ServiceLogs', {
@@ -113,6 +137,20 @@ export class FleetPulseStack extends Stack {
       stopTimeout: Duration.seconds(30),
       logging: ecs.LogDrivers.awsLogs({ logGroup, streamPrefix: 'fleet-pulse' }),
     });
+    acknowledge(
+      taskDefinition.obtainExecutionRole(),
+      'AwsSolutions-IAM5[Resource::*]',
+      'ecr:GetAuthorizationToken does not support resource-level permissions, so its Resource must be "*". ' +
+        'Image pull, log writes and secret reads in the same policy are scoped to exact ARNs.',
+    );
+    if (config.insightModel) {
+      acknowledge(
+        taskDefinition,
+        'AwsSolutions-ECS2',
+        'The only plain environment variable is FLEET_PULSE_INSIGHT_MODEL, a model name that is not sensitive. ' +
+          'The API key and ingest token are injected from Secrets Manager as ECS secrets, never as environment values.',
+      );
+    }
 
     // ---- Security groups ----------------------------------------------------------------
     const albSecurityGroup = new ec2.SecurityGroup(this, 'AlbSecurityGroup', {
@@ -124,6 +162,13 @@ export class FleetPulseStack extends Stack {
     if (config.certificateArn) {
       albSecurityGroup.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS from anywhere');
     }
+    acknowledge(
+      albSecurityGroup,
+      'AwsSolutions-EC23',
+      'This is the security group of an internet-facing load balancer, so it must accept web traffic from any IPv4 ' +
+        'address. It is limited to the listener ports (80, plus 443 with a certificate); the task security group only ' +
+        'accepts traffic from this group.',
+    );
     const serviceSecurityGroup = new ec2.SecurityGroup(this, 'ServiceSecurityGroup', {
       vpc: this.vpc,
       description: 'Fleet Pulse tasks: in only from the ALB, out only on 443',
@@ -133,7 +178,10 @@ export class FleetPulseStack extends Stack {
     serviceSecurityGroup.addEgressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443), 'HTTPS to AWS APIs and the model API');
 
     // ---- ECS service --------------------------------------------------------------------
-    const cluster = new ecs.Cluster(this, 'Cluster', { vpc: this.vpc });
+    const cluster = new ecs.Cluster(this, 'Cluster', {
+      vpc: this.vpc,
+      containerInsightsV2: ecs.ContainerInsights.ENABLED, // a cost driver: see README, cost awareness
+    });
     this.service = new ecs.FargateService(this, 'Service', {
       cluster,
       taskDefinition,
@@ -179,6 +227,19 @@ export class FleetPulseStack extends Stack {
         removalPolicy: RemovalPolicy.RETAIN,
       });
       this.loadBalancer.logAccessLogs(accessLogBucket, 'alb');
+      acknowledge(
+        accessLogBucket,
+        'AwsSolutions-S1',
+        'This bucket only receives load balancer access logs. Server access logging on a log bucket would add a second ' +
+          'log stream about the first one with no one reading it; the bucket is private, TLS-only and expires objects.',
+      );
+    } else {
+      acknowledge(
+        this.loadBalancer,
+        'AwsSolutions-ELB2',
+        'Access logs are opt-in through the enableAlbAccessLogs flag (default off) so a demo stack leaves no retained ' +
+          'bucket behind after teardown. Turn the flag on for any shared or long-lived environment.',
+      );
     }
 
     const targetProps: elbv2.AddApplicationTargetsProps = {
@@ -222,7 +283,27 @@ export class FleetPulseStack extends Stack {
     }
 
     // ---- Alarms -------------------------------------------------------------------------
-    this.alarmTopic = new sns.Topic(this, 'AlarmTopic', { displayName: 'Fleet Pulse alarms' });
+    // CloudWatch alarms cannot publish to a topic encrypted with the AWS managed key alias/aws/sns,
+    // so the topic gets its own key and the key policy names CloudWatch.
+    const alarmKey = new kms.Key(this, 'AlarmTopicKey', {
+      description: 'Encrypts the Fleet Pulse alarm topic; CloudWatch is allowed to use it for alarm notifications.',
+      enableKeyRotation: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    alarmKey.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AllowCloudWatchAlarmsOfThisAccount',
+        principals: [new iam.ServicePrincipal('cloudwatch.amazonaws.com')],
+        actions: ['kms:Decrypt', 'kms:GenerateDataKey*'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'aws:SourceAccount': this.account } },
+      }),
+    );
+    this.alarmTopic = new sns.Topic(this, 'AlarmTopic', {
+      displayName: 'Fleet Pulse alarms',
+      masterKey: alarmKey,
+      enforceSSL: true,
+    });
     if (config.alarmEmail) {
       this.alarmTopic.addSubscription(new subscriptions.EmailSubscription(config.alarmEmail));
     }

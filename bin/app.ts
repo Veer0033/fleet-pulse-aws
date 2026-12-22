@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { App } from 'aws-cdk-lib';
+import { App, Validations } from 'aws-cdk-lib';
+import { AwsSolutionsChecks } from 'cdk-nag';
 import { loadFleetPulseConfig, loadGithubOidcConfig } from '../lib/config';
 import { FleetPulseStack } from '../lib/fleet-pulse-stack';
 import { GithubOidcStack } from '../lib/github-oidc-stack';
@@ -15,3 +16,6 @@ const env = {
 
 new FleetPulseStack(app, 'FleetPulse', { env, config: loadFleetPulseConfig(app.node) });
 new GithubOidcStack(app, 'FleetPulseGithubOidc', { env, config: loadGithubOidcConfig(app.node) });
+
+// Fails synthesis on any finding that is not acknowledged with a written reason (lib/nag.ts).
+Validations.of(app).addPlugins(new AwsSolutionsChecks(app, { verbose: true }));
