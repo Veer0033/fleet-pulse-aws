@@ -24,6 +24,8 @@ export interface FleetPulseConfig {
   /** ACM certificate ARN. When absent the ALB serves plain HTTP (dev only). */
   readonly certificateArn: string | undefined;
   readonly enableAlbAccessLogs: boolean;
+  /** Read-only root filesystem with a writable /tmp, and all Linux capabilities dropped. */
+  readonly readOnlyRootFilesystem: boolean;
   /** Receives alarm mail when set. Never hard-code an address in source. */
   readonly alarmEmail: string | undefined;
   /** Value for FLEET_PULSE_INSIGHT_MODEL. Unset means "use the backend default". */
@@ -67,6 +69,7 @@ export const DEFAULT_CONFIG: FleetPulseConfig = {
   cpuArchitecture: 'arm64',
   certificateArn: undefined,
   enableAlbAccessLogs: false,
+  readOnlyRootFilesystem: true,
   alarmEmail: undefined,
   insightModel: undefined,
   injectSecrets: new Set<InjectableSecret>(),
@@ -183,6 +186,7 @@ export function loadFleetPulseConfig(node: Node): FleetPulseConfig {
     cpuArchitecture: oneOf(node, 'cpuArchitecture', ['arm64', 'x86_64'], d.cpuArchitecture),
     certificateArn,
     enableAlbAccessLogs: bool(node, 'enableAlbAccessLogs', d.enableAlbAccessLogs),
+    readOnlyRootFilesystem: bool(node, 'readOnlyRootFilesystem', d.readOnlyRootFilesystem),
     alarmEmail,
     insightModel: str(node, 'insightModel'),
     injectSecrets,

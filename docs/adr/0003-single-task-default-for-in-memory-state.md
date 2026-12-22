@@ -29,6 +29,11 @@ device. A load balancer cannot fix this without shared state.
 - To scale, move the state to a store both tasks share (DynamoDB is the obvious candidate, see README
   "Production") and then raise `maxTasks`. Until then the right way to handle more load is a larger task
   (`-c cpu=1024 -c memoryMiB=2048`), not more tasks.
-- CPU and memory (0.5 vCPU, 1 GiB) are a starting point sized for a JVM-class service, not a measurement:
-  below 1 GiB such a service has very little heap left after the runtime overhead. The memory alarm at 85%
-  is there to show whether that guess was right. Container Insights is on for the same reason.
+- CPU and memory (0.5 vCPU, 1 GiB) are a starting point, not a measurement. The backend is a Spring Boot
+  service on a JRE 21 image started with `-XX:MaxRAMPercentage=75 -XX:+UseSerialGC` (read from its Dockerfile),
+  so at 1 GiB the heap can grow to 768 MiB and the rest of the process must fit in the remainder; at
+  512 MiB that would leave a 384 MiB heap and very little headroom. 0.5 vCPU is enough for startup and a small
+  request rate on one core's worth of serial GC. Neither number has been load-tested. The memory alarm at 85%
+  and Container Insights are there to show whether the guess was right; size down only after looking at them.
+- The backend's own per-address rate limit is also per instance and in memory, which is a second reason
+  more tasks do not behave like "more of the same".

@@ -99,11 +99,22 @@ describe('FleetPulseStack, default configuration (private subnets, plain HTTP, n
       expect(fs.readFileSync(staged, 'utf8')).toContain('EXPOSE 8080');
     });
 
-    it('sets no API key, no token and no model unless asked to', () => {
+    it('sets no API key, no token and no model unless asked to, only the forwarded-headers switch', () => {
       const [taskDef] = Object.values(template.findResources('AWS::ECS::TaskDefinition'));
       const [container] = (taskDef?.Properties as Json).ContainerDefinitions as Json[];
-      expect(container?.Environment).toBeUndefined();
+      expect(container?.Environment).toEqual([{ Name: 'SERVER_FORWARD_HEADERS_STRATEGY', Value: 'native' }]);
       expect(container?.Secrets).toBeUndefined();
+    });
+
+    it('runs the container with a read-only root filesystem, a writable /tmp volume and no Linux capabilities', () => {
+      const [taskDef] = Object.values(template.findResources('AWS::ECS::TaskDefinition'));
+      const properties = taskDef?.Properties as Json;
+      const [container] = properties.ContainerDefinitions as Json[];
+      expect(container?.ReadonlyRootFilesystem).toBe(true);
+      expect(container?.LinuxParameters).toEqual({ Capabilities: { Drop: ['ALL'] } });
+      expect(container?.MountPoints).toEqual([{ ContainerPath: '/tmp', SourceVolume: 'tmp', ReadOnly: false }]);
+      expect(properties.Volumes).toEqual([{ Name: 'tmp' }]);
+      expect(container?.Privileged).toBeUndefined();
     });
 
     it('sends container logs to a log group that keeps them for 30 days', () => {
@@ -465,7 +476,10 @@ describe('FleetPulseStack, optional behaviour', () => {
     expect(secretIds).toHaveLength(2);
     const [taskDef] = Object.values(template.findResources('AWS::ECS::TaskDefinition'));
     const [container] = (taskDef?.Properties as Json).ContainerDefinitions as Json[];
-    expect(container?.Environment).toEqual([{ Name: 'FLEET_PULSE_INSIGHT_MODEL', Value: 'example-model-id' }]);
+    expect(container?.Environment).toEqual([
+      { Name: 'SERVER_FORWARD_HEADERS_STRATEGY', Value: 'native' },
+      { Name: 'FLEET_PULSE_INSIGHT_MODEL', Value: 'example-model-id' },
+    ]);
     expect(container?.Secrets).toHaveLength(2);
     expect(new Set((container?.Secrets as Json[]).map((s) => s.Name))).toEqual(new Set(['ANTHROPIC_API_KEY', 'FLEET_PULSE_INGEST_TOKEN']));
     expect(new Set((container?.Secrets as Json[]).map((s) => s.ValueFrom.Ref))).toEqual(new Set(secretIds));
@@ -483,6 +497,16 @@ describe('FleetPulseStack, optional behaviour', () => {
     expect(referenced).toEqual(new Set(secretIds));
     // No secret-bearing name is ever given a literal value.
     for (const entry of (container?.Environment as Json[]) ?? []) expect(entry.Name).not.toMatch(/KEY|TOKEN|SECRET|PASSWORD/);
+  });
+
+  it('leaves the root filesystem writable, with no extra volume, when readOnlyRootFilesystem is false', () => {
+    const { template } = buildMain({ readOnlyRootFilesystem: false });
+    const [taskDef] = Object.values(template.findResources('AWS::ECS::TaskDefinition'));
+    const [container] = (taskDef?.Properties as Json).ContainerDefinitions as Json[];
+    expect(container?.ReadonlyRootFilesystem).toBe(false);
+    expect(container?.MountPoints).toBeUndefined();
+    expect((taskDef?.Properties as Json).Volumes).toBeUndefined();
+    expect(container?.LinuxParameters).toEqual({ Capabilities: { Drop: ['ALL'] } }); // capabilities stay dropped
   });
 
   it('subscribes the supplied alarm address, and only that one', () => {

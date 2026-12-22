@@ -23,6 +23,7 @@ describe('main stack context parameters', () => {
       maxTasks: 1,
       cpuArchitecture: 'arm64',
       enableAlbAccessLogs: false,
+      readOnlyRootFilesystem: true,
       certificateArn: undefined,
     });
     expect(config.injectSecrets.size).toBe(0);
@@ -33,6 +34,7 @@ describe('main stack context parameters', () => {
       withContext({
         backendDir: 'test/fixtures/backend-stub',
         enableAlbAccessLogs: 'true',
+        readOnlyRootFilesystem: 'false',
         cpu: '1024',
         memoryMiB: '2048',
         maxTasks: '3',
@@ -43,6 +45,7 @@ describe('main stack context parameters', () => {
     );
     expect(config.backendDir).toMatch(/test\/fixtures\/backend-stub$/);
     expect(config.enableAlbAccessLogs).toBe(true);
+    expect(config.readOnlyRootFilesystem).toBe(false);
     expect([config.cpu, config.memoryMiB, config.maxTasks]).toEqual([1024, 2048, 3]);
     expect([...config.injectSecrets].sort()).toEqual(['anthropic', 'ingest']);
   });

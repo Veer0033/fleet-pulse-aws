@@ -33,4 +33,13 @@ reviewer can read, test and synthesize without AWS credentials.
 - Deploying needs Docker on the machine that runs `cdk deploy`, and the backend checkout beside this one.
 - Old image assets accumulate in the bootstrap repository; a lifecycle rule there is a production task.
 - Container-level health checks are not defined: they need `curl` or `wget` inside the image, which the
-  backend contract does not promise. The ALB health check on `/health` is what replaces bad tasks.
+  fixed backend interface does not promise. The ALB health check on `/health` is what replaces bad tasks.
+  (The current backend Dockerfile, read on 2026-12-22, does ship busybox `wget` and a Docker `HEALTHCHECK`,
+  which ECS ignores. A task-level health check using it is a small follow-up.)
+- The container runs with a read-only root filesystem, a writable `/tmp` volume and all Linux capabilities
+  dropped, mirroring how the backend's own `docker-compose.yml` runs the image (`read_only`, `tmpfs: /tmp`,
+  `cap_drop: ALL`). That has not been exercised on Fargate; `-c readOnlyRootFilesystem=false` turns the
+  read-only part off if a task cannot start or cannot write. Capabilities stay dropped either way.
+- The backend rate-limits per client address, taken from the socket peer. Behind the ALB that would be the
+  load balancer for every request, so the container gets `SERVER_FORWARD_HEADERS_STRATEGY=native` (its own
+  ADR 0005 asks for this): the address then comes from `X-Forwarded-For`, trusted only from private peers.

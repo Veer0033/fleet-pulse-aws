@@ -17,6 +17,7 @@ export const MAIN_MATRIX: ReadonlyArray<readonly [string, Partial<FleetPulseConf
   ['with ALB access logs', { enableAlbAccessLogs: true }],
   ['with secrets injected and a model name', { injectSecrets: new Set(['anthropic', 'ingest']), insightModel: 'example-model-id' }],
   ['public subnets', { networkMode: 'public' }],
+  ['writable root filesystem', { readOnlyRootFilesystem: false }],
   ['scaled out with alarm mail', { maxTasks: 3, alarmEmail: 'ops@example.com' }],
 ];
 

@@ -128,29 +128,44 @@ export class FleetPulseStack extends Stack {
     const secrets: Record<string, ecs.Secret> = {};
     if (config.injectSecrets.has('anthropic')) secrets.ANTHROPIC_API_KEY = ecs.Secret.fromSecretsManager(this.anthropicSecret);
     if (config.injectSecrets.has('ingest')) secrets.FLEET_PULSE_INGEST_TOKEN = ecs.Secret.fromSecretsManager(this.ingestSecret);
-    taskDefinition.addContainer('app', {
+    // The image runs as a non-root user and is designed for a read-only root filesystem with a writable
+    // /tmp and no capabilities (its own docker-compose.yml runs it that way). Mirror that on Fargate.
+    const linuxParameters = new ecs.LinuxParameters(this, 'LinuxParameters');
+    linuxParameters.dropCapabilities(ecs.Capability.ALL);
+    const container = taskDefinition.addContainer('app', {
       image: ecs.ContainerImage.fromAsset(config.backendDir, { platform }),
       essential: true,
       portMappings: [{ containerPort: CONTAINER_PORT, protocol: ecs.Protocol.TCP }],
-      environment: config.insightModel ? { FLEET_PULSE_INSIGHT_MODEL: config.insightModel } : {},
+      environment: {
+        // The backend rate-limits per client address. Behind a load balancer every request arrives from
+        // the ALB, so without this it would see one client and throttle everybody together. With it, the
+        // address comes from X-Forwarded-For, trusted only from private (VPC) peers.
+        SERVER_FORWARD_HEADERS_STRATEGY: 'native',
+        ...(config.insightModel ? { FLEET_PULSE_INSIGHT_MODEL: config.insightModel } : {}),
+      },
       secrets,
       stopTimeout: Duration.seconds(30),
+      readonlyRootFilesystem: config.readOnlyRootFilesystem,
+      linuxParameters,
       logging: ecs.LogDrivers.awsLogs({ logGroup, streamPrefix: 'fleet-pulse' }),
     });
+    if (config.readOnlyRootFilesystem) {
+      taskDefinition.addVolume({ name: 'tmp' });
+      container.addMountPoints({ containerPath: '/tmp', sourceVolume: 'tmp', readOnly: false });
+    }
     acknowledge(
       taskDefinition.obtainExecutionRole(),
       'AwsSolutions-IAM5[Resource::*]',
       'ecr:GetAuthorizationToken does not support resource-level permissions, so its Resource must be "*". ' +
         'Image pull, log writes and secret reads in the same policy are scoped to exact ARNs.',
     );
-    if (config.insightModel) {
-      acknowledge(
-        taskDefinition,
-        'AwsSolutions-ECS2',
-        'The only plain environment variable is FLEET_PULSE_INSIGHT_MODEL, a model name that is not sensitive. ' +
-          'The API key and ingest token are injected from Secrets Manager as ECS secrets, never as environment values.',
-      );
-    }
+    acknowledge(
+      taskDefinition,
+      'AwsSolutions-ECS2',
+      'The plain environment variables are SERVER_FORWARD_HEADERS_STRATEGY (a framework switch) and, when set, ' +
+        'FLEET_PULSE_INSIGHT_MODEL (a model name). Neither is sensitive. The API key and ingest token are injected ' +
+        'from Secrets Manager as ECS secrets, never as environment values.',
+    );
 
     // ---- Security groups ----------------------------------------------------------------
     const albSecurityGroup = new ec2.SecurityGroup(this, 'AlbSecurityGroup', {

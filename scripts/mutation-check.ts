@@ -98,6 +98,20 @@ const MUTATIONS: readonly Mutation[] = [
     expectFailure: /keeps the tasks off public IPs/,
   },
   {
+    name: 'container root filesystem becomes writable',
+    file: STACK,
+    search: '      readonlyRootFilesystem: config.readOnlyRootFilesystem,\n',
+    replace: '',
+    expectFailure: /read-only root filesystem/,
+  },
+  {
+    name: 'forwarded-headers switch removed (the backend would rate-limit the ALB, not clients)',
+    file: STACK,
+    search: "        SERVER_FORWARD_HEADERS_STRATEGY: 'native',\n",
+    replace: '',
+    expectFailure: /forwarded-headers switch/,
+  },
+  {
     name: 'alarm topic accepts non-TLS publishers',
     file: STACK,
     search: '      masterKey: alarmKey,\n      enforceSSL: true,\n',
