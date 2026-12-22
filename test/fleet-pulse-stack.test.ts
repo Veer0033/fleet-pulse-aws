@@ -511,6 +511,14 @@ describe('FleetPulseStack, optional behaviour', () => {
     expect((Object.values(manifest.dockerImages as Json)[0] as Json).source.platform).toBe('linux/amd64');
   });
 
+  it('needs no context lookups when the account is left out, so the deploy role does not need the CDK lookup role', () => {
+    const app = new App();
+    const stack = new FleetPulseStack(app, 'FleetPulse', { env: { region: 'eu-central-1' }, config: mainConfig() });
+    const template = Template.fromStack(stack);
+    expect(app.synth().manifest.missing ?? []).toEqual([]);
+    expect(JSON.stringify(template.toJSON())).toContain('Fn::GetAZs');
+  });
+
   it('fails early with an actionable message when backendDir has no Dockerfile', () => {
     const missing = path.join(__dirname, 'fixtures', 'does-not-exist');
     expect(() => new FleetPulseStack(new App(), 'Broken', { env: TEST_ENV, config: mainConfig({ backendDir: missing }) })).toThrow(
