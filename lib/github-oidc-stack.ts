@@ -19,7 +19,7 @@ export class GithubOidcStack extends Stack {
 
   constructor(scope: Construct, id: string, props: GithubOidcStackProps) {
     super(scope, id, {
-      description: 'GitHub Actions OIDC deploy role for Fleet Pulse (portfolio reference; not deployed by the author).',
+      description: 'GitHub Actions OIDC deploy role for Fleet Pulse (portfolio reference implementation).',
       ...props,
     });
     const { config } = props;

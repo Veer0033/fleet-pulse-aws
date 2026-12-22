@@ -40,7 +40,7 @@ export class FleetPulseStack extends Stack {
 
   constructor(scope: Construct, id: string, props: FleetPulseStackProps) {
     super(scope, id, {
-      description: 'Fleet Pulse backend on ECS Fargate behind an ALB (portfolio reference; not deployed by the author).',
+      description: 'Fleet Pulse backend on ECS Fargate behind an ALB (portfolio reference implementation).',
       ...props,
     });
     const { config } = props;
@@ -306,7 +306,7 @@ export class FleetPulseStack extends Stack {
     });
     // enforceSSL creates a topic policy, and a topic policy replaces SNS's built-in default one. The
     // alarm action (SnsAction) adds no permission of its own, so without this statement the policy
-    // would hold only a Deny and CloudWatch could never publish. See docs/findings.md.
+    // would hold only a Deny and CloudWatch could never publish. See README, Findings.
     this.alarmTopic.addToResourcePolicy(
       new iam.PolicyStatement({
         sid: 'AllowCloudWatchAlarmsOfThisAccount',
@@ -405,7 +405,7 @@ export class FleetPulseStack extends Stack {
    *
    * The L2 construct generates a random 32-character password when it is not given a value,
    * which would silently put a made-up key into ANTHROPIC_API_KEY. Deleting GenerateSecretString
-   * makes CloudFormation create the secret container only. See docs/findings.md.
+   * makes CloudFormation create the secret container only. See README, Findings.
    */
   private createEmptySecret(id: string, description: string): secretsmanager.Secret {
     const secret = new secretsmanager.Secret(this, id, { description, removalPolicy: RemovalPolicy.DESTROY });

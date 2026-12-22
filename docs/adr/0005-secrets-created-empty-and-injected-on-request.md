@@ -12,7 +12,7 @@ must never appear in source, in the synthesized template, in CloudFormation para
 
 - Two Secrets Manager secrets are created with no value. The CDK `Secret` construct generates a random
   password when it is given no value, so the code deletes `GenerateSecretString` from the underlying
-  resource (docs/findings.md has the evidence and a test keeps it that way).
+  resource (the README section "Findings" has the evidence and a test keeps it that way).
 - The operator sets each value after deploy with `aws secretsmanager put-secret-value`.
 - The task definition does not reference a secret until `-c injectSecrets=anthropic,ingest` names it.
   ECS fetches secrets when a task starts, and a secret that has no value is expected to stop the task from
