@@ -11,6 +11,9 @@ export const MIN_REASON_LENGTH = 60;
  */
 export const NAG_BASELINE_ENV = 'FLEET_PULSE_NAG_BASELINE';
 
+/** Name under which the AwsSolutions pack registers with CDK policy validation. */
+export const NAG_PLUGIN_NAME = 'AwsSolutions';
+
 const RULE_ID = /^AwsSolutions-[A-Z]+[0-9]+(\[[^\]]+\])?$/;
 
 /**
@@ -31,5 +34,6 @@ export function acknowledge(construct: IConstruct, ruleId: string, reason: strin
     throw new Error(`The reason for acknowledging ${ruleId} must be at least ${MIN_REASON_LENGTH} characters`);
   }
   if (process.env[NAG_BASELINE_ENV] === '1') return;
-  Validations.of(construct).acknowledge({ id: ruleId, reason });
+  // The CLI prints findings as 'AwsSolutions::<rule>'; that plugin-qualified form is what to acknowledge.
+  Validations.of(construct).acknowledge({ id: `${NAG_PLUGIN_NAME}::${ruleId}`, reason });
 }
