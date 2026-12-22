@@ -10,7 +10,9 @@
     "build": "tsc",
     "test": "jest",
     "synth": "cdk synth --quiet -c backendDir=test/fixtures/backend-stub",
-    "cdk": "cdk"
+    "cdk": "cdk",
+    "mutation-check": "tsx scripts/mutation-check.ts",
+    "nag-summary": "tsx scripts/nag-summary.ts"
   },
   "devDependencies": {
     "@swc/core": "^1.16.32",

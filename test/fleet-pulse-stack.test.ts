@@ -117,10 +117,13 @@ describe('FleetPulseStack, default configuration (private subnets, plain HTTP, n
       template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 30 });
     });
 
-    it('gives every log group in the stack an explicit retention (nothing is kept forever)', () => {
+    it('keeps every log group to 30 days or less (omitting retention silently means 731 days in CDK)', () => {
       const groups = Object.values(template.findResources('AWS::Logs::LogGroup'));
       expect(groups.length).toBeGreaterThanOrEqual(2);
-      for (const group of groups) expect((group.Properties as Json).RetentionInDays).toBeGreaterThan(0);
+      for (const group of groups) {
+        expect((group.Properties as Json).RetentionInDays).toBeGreaterThan(0);
+        expect((group.Properties as Json).RetentionInDays).toBeLessThanOrEqual(30);
+      }
     });
   });
 
