@@ -1,0 +1,24 @@
+# dependencies and build output
+node_modules/
+cdk.out/
+.cdk.staging/
+coverage/
+*.tsbuildinfo
+# compiled output (the app runs through tsx; nothing is emitted)
+*.js
+!jest.config.js
+*.d.ts
+
+# local configuration and secrets: never commit
+.env
+.env.*
+cdk.context.json
+cdk.local.json
+*.pem
+*.key
+
+# editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
