@@ -1,0 +1,49 @@
+cdk-nag AwsSolutions baseline: the stack as first written, before any change made because of nag.
+
+How this was produced (2026-12-22, macOS, Node 26.3.0, aws-cdk 2.1151.0, aws-cdk-lib 2.279.0, cdk-nag 3.1.0):
+  git clone <this repo> && cd <clone> && git checkout bfc336a   # "feat: add Fargate/ALB stack and GitHub OIDC deploy-role stack"
+  npm ci
+  # bin/app.ts at that commit has no checks yet; add these two lines to it:
+  #   import { Validations } from 'aws-cdk-lib';  import { AwsSolutionsChecks } from 'cdk-nag';
+  #   Validations.of(app).addPlugins(new AwsSolutionsChecks(app));
+  npx cdk synth --quiet -c backendDir=test/fixtures/backend-stub
+
+Result for the default configuration: 8 findings, synthesis fails ("Synthesis finished with errors").
+Other configurations at the same commit: with enableAlbAccessLogs=true the ELB2 finding goes away and
+AwsSolutions-S1 (log bucket without server access logs) appears; with insightModel set, AwsSolutions-ECS2
+appears. Union across the five configurations the tests cover: 10 findings.
+
+Output (stack traces and the "AI agent detected" banner omitted):
+
+ERROR The VPC does not have an associated Flow Log. (AwsSolutions)
+   FleetPulse/Vpc/Resource aws-cdk-lib.aws_ec2.CfnVPC
+   Acknowledge with 'AwsSolutions::AwsSolutions-VPC7'
+
+ERROR The secret does not have automatic rotation scheduled. (AwsSolutions)
+   FleetPulse/AnthropicApiKey/Resource aws-cdk-lib.aws_secretsmanager.CfnSecret
+   Acknowledge with 'AwsSolutions::AwsSolutions-SMG4'
+
+ERROR The secret does not have automatic rotation scheduled. (AwsSolutions)
+   FleetPulse/IngestToken/Resource aws-cdk-lib.aws_secretsmanager.CfnSecret
+   Acknowledge with 'AwsSolutions::AwsSolutions-SMG4'
+
+ERROR The IAM entity contains wildcard permissions and does not have a cdk-nag rule suppression with evidence for those permission. (AwsSolutions)
+   FleetPulse/TaskDef/ExecutionRole/DefaultPolicy/Resource aws-cdk-lib.aws_iam.CfnPolicy
+   Acknowledge with 'AwsSolutions::AwsSolutions-IAM5[Resource::*]'
+
+ERROR The Security Group allows for 0.0.0.0/0 or ::/0 inbound access. (AwsSolutions)
+   FleetPulse/AlbSecurityGroup/Resource aws-cdk-lib.aws_ec2.CfnSecurityGroup
+   Acknowledge with 'AwsSolutions::AwsSolutions-EC23'
+
+ERROR The ECS Cluster has CloudWatch Container Insights disabled. (AwsSolutions)
+   FleetPulse/Cluster/Resource aws-cdk-lib.aws_ecs.CfnCluster
+   Acknowledge with 'AwsSolutions::AwsSolutions-ECS4'
+
+ERROR The ELB does not have access logs enabled. (AwsSolutions)
+   FleetPulse/Alb/Resource aws-cdk-lib.aws_elasticloadbalancingv2.CfnLoadBalancer
+   Acknowledge with 'AwsSolutions::AwsSolutions-ELB2'
+
+ERROR The SNS Topic does not require publishers to use SSL. (AwsSolutions)
+   FleetPulse/AlarmTopic/Resource aws-cdk-lib.aws_sns.CfnTopic
+   Acknowledge with 'AwsSolutions::AwsSolutions-SNS3'
+Synthesis finished with errors
