@@ -349,3 +349,7 @@ Looked up from the npm registry on 2026-12-22 and recorded in `package-lock.json
 | @types/node | 26.6.12 | |
 | Node, npm used | 26.3.0, 11.16.0 | `engines` allows Node 22 or newer, which I have not tried |
 | GitHub Actions | checkout v7, setup-node v7, configure-aws-credentials v6, setup-qemu-action v4 | tags confirmed to exist through the public GitHub API on 2026-12-22 |
+
+## License
+
+MIT. See [LICENSE](LICENSE).
