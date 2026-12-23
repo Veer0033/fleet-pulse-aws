@@ -168,7 +168,7 @@ The OIDC stack has had no findings at any point. Each acknowledgment is on one r
 Prerequisites: Node 22 or newer (the minimum of the CDK CLI; I only ran 26.3.0) and npm. No AWS account, no credentials and no Docker are needed for any of this. npm 11.16 prints an "allow-scripts" warning about install scripts of `@swc/core`, `esbuild` and `fsevents`; everything below passes regardless.
 
 ```bash
-git clone <this repository> fleet-pulse-aws && cd fleet-pulse-aws
+git clone https://github.com/Veer0033/fleet-pulse-aws.git && cd fleet-pulse-aws
 npm ci
 npm run build              # tsc, strict, includes test/ and scripts/
 npm test                   # 105 tests
